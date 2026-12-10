@@ -1,0 +1,8 @@
+.DS_Store
+.env
+.env.*
+*.sqlite
+*.db
+.openai/
+__pycache__/
+*.pyc

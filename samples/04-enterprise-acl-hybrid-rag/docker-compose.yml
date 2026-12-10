@@ -1,0 +1,25 @@
+services:
+  vaultrag:
+    build: .
+    container_name: vaultrag-enterprise
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8787
+      # Switch between local_extractive | ollama | vllm (OpenAI-compatible)
+      - MODEL_BACKEND=${MODEL_BACKEND:-local_extractive}
+      - OLLAMA_URL=${OLLAMA_URL:-http://host.docker.internal:11435/api/chat}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3.5:9b}
+      - VLLM_URL=${VLLM_URL:-http://vllm:8000/v1/chat/completions}
+      - VLLM_MODEL=${VLLM_MODEL:-Qwen/Qwen2.5-14B-Instruct}
+    volumes:
+      - ./data:/app/data
+    networks:
+      - airgap_internal
+    restart: unless-stopped
+
+networks:
+  airgap_internal:
+    # Set internal: true in production IDC to physically block outbound internet egress
+    internal: true

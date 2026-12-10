@@ -1,0 +1,5 @@
+;; macOS Seatbelt OS-level network egress isolation profile for VaultRAG + Ollama (11435)
+(version 1)
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))

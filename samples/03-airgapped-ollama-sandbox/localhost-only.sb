@@ -1,0 +1,6 @@
+;; macOS Seatbelt OS-level network egress isolation profile
+;; Denies all outbound internet connections while permitting loopback communication to local Ollama runtime.
+(version 1)
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))

@@ -1,0 +1,35 @@
+version: "3.9"
+services:
+  # Enterprise air-gapped RAG + ACL + Trace Gateway
+  rag-gateway:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      - LLM_BACKEND=ollama            # switch to 'vllm' for multi-GPU Linux cluster
+      - LLM_ENDPOINT=http://llm-runtime:11434/api/chat
+      - LLM_MODEL=qwen3.5:9b
+      - DISABLE_CLOUD_FALLBACK=true
+    networks:
+      - airgapped_internal
+    restart: unless-stopped
+
+  # Replace with vLLM OpenAI-compatible container on Linux GPU servers
+  llm-runtime:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_models:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+    networks:
+      - airgapped_internal
+
+networks:
+  airgapped_internal:
+    driver: bridge
+    internal: true    # Kernel-level no-internet bridge in Linux production
+
+volumes:
+  ollama_models:

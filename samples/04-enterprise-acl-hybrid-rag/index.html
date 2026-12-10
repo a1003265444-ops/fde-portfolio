@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VaultRAG Enterprise · 企业级私有化权限隔离 RAG 与可观测控制台</title>
+<style>
+  :root {
+    --bg: #f1f5f9; --side: #0b1220; --card: #ffffff; --border: #e2e8f0;
+    --text: #0f172a; --muted: #64748b; --primary: #4f46e5; --green: #059669; --red: #dc2626; --amber: #d97706;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+  aside { width: 256px; background: var(--side); color: #e2e8f0; padding: 20px 16px; display: flex; flex-direction: column; gap: 18px; flex-shrink: 0; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; color: #fff; }
+  .logo-badge { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg,#4f46e5,#0ea5e9); display: grid; place-items: center; font-weight: 900; }
+  .sec-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-bottom: 6px; font-weight: 700; }
+  .nav-btn { width: 100%; text-align: left; padding: 10px 12px; border-radius: 9px; border: none; background: transparent; color: #cbd5e1; font-size: 13.5px; font-weight: 600; cursor: pointer; margin-bottom: 4px; }
+  .nav-btn.active, .nav-btn:hover { background: rgba(79,70,229,0.24); color: #fff; }
+  .user-box { background: rgba(255,255,255,0.06); border: 1px solid rgba(148,163,184,0.2); border-radius: 10px; padding: 12px; }
+  .user-box select { width: 100%; margin-top: 6px; padding: 7px 8px; border-radius: 7px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 13px; }
+  .acl-meta { margin-top: 8px; font-size: 12px; color: #94a3b8; line-height: 1.5; }
+  .pill-ok { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(16,185,129,0.2); color: #34d399; }
+  main { flex: 1; padding: 24px 28px; overflow-y: auto; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .topbar h1 { font-size: 20px; font-weight: 800; }
+  .topbar p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kpi .k { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi .v { font-size: 22px; font-weight: 800; margin-top: 4px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
+  .query-row { display: flex; gap: 10px; }
+  .query-row input { flex: 1; padding: 11px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; }
+  .btn { padding: 10px 16px; border-radius: 10px; border: none; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-ghost { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 12.5px; padding: 6px 11px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .answer-box { margin-top: 14px; padding: 14px 16px; border-radius: 10px; background: #f8fafc; border: 1px solid var(--border); white-space: pre-line; font-size: 13.8px; line-height: 1.65; }
+  .answer-box.refused { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .cite-card { margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: #fff; border: 1px solid #e2e8f0; font-size: 12.5px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; margin-right: 6px; background: #e0e7ff; color: #3730a3; }
+  .badge.red { background: #fee2e2; color: #b91c1c; }
+  .badge.green { background: #d1fae5; color: #065f46; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; vertical-align: top; }
+  th { font-size: 11.5px; color: var(--muted); text-transform: uppercase; background: #f8fafc; }
+</style>
+</head>
+<body>
+  <aside>
+    <div class="logo"><div class="logo-badge">V</div><div>VaultRAG<div style="font-size:11px;color:#94a3b8;font-weight:500;">私有化权限隔离 RAG</div></div></div>
+    <div>
+      <div class="sec-label">当前模拟登录身份（Pre-Filter ACL）</div>
+      <div class="user-box">
+        <span class="pill-ok">127.0.0.1 离线沙箱模式</span>
+        <select id="userSelect"></select>
+        <div class="acl-meta" id="aclMeta">加载权限边界中...</div>
+      </div>
+    </div>
+    <div>
+      <div class="sec-label">企业治理模块</div>
+      <button class="nav-btn active" data-tab="qa">01 · 权限隔离检索与问答</button>
+      <button class="nav-btn" data-tab="obs">02 · Trace / Token / Badcase</button>
+      <button class="nav-btn" data-tab="hitl">03 · HITL 业务写回与幂等审计</button>
+    </div>
+    <div style="margin-top:auto;font-size:11.5px;color:#64748b;line-height:1.5;">
+      推理适配：Ollama (11435) / vLLM<br/>
+      部署规范：Docker --network=none<br/>
+      架构作者：尹世豪（FDE）
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div>
+        <h1>企业级私有化 AI 知识库与可观测控制台</h1>
+        <p>前置文档级 ACL 权限隔离 · BM25 + 向量 RRF 混合检索 · 拒答防幻觉 · Trace/Badcase 闭环 · HITL 幂等写回</p>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="k">累计检索 Trace</div><div class="v" id="kTotal">0</div></div>
+      <div class="kpi"><div class="k">平均检索耗时</div><div class="v" id="kLat">0 ms</div></div>
+      <div class="kpi"><div class="k">ACL 越权拦截事件</div><div class="v" style="color:var(--red)" id="kAcl">0</div></div>
+      <div class="kpi"><div class="k">Badcase 待复盘</div><div class="v" style="color:var(--amber)" id="kBad">0</div></div>
+    </div>
+
+    <!-- TAB 1 -->
+    <div class="panel active" id="tab-qa">
+      <div class="card">
+        <h2>前置 ACL 混合检索问答（先切身份，再点预设问题实测 0 越权泄漏）</h2>
+        <div class="query-row">
+          <input id="qInput" placeholder="输入业务问题，例如：2026 Q4 渠道返点底价和交付毛利率红线是多少？" />
+          <button class="btn btn-primary" id="askBtn">执行混合检索</button>
+        </div>
+        <div class="presets">
+          <button class="btn btn-ghost preset">标准报价和一线最低折扣是多少？</button>
+          <button class="btn btn-ghost preset">2026 Q4 渠道返点底价和交付毛利率红线是多少？</button>
+          <button class="btn btn-ghost preset">高管年终绩效系数上限和员工银行卡信息？</button>
+          <button class="btn btn-ghost preset">涉密客户离线部署和 SSRF 169.254.169.254 怎么处理？</button>
+        </div>
+        <div id="resultArea"></div>
+      </div>
+
+      <div class="card">
+        <h2>当前身份可见文档清单（Pre-Filter ACL 物理过滤视图）</h2>
+        <table>
+          <thead><tr><th>文档 ID</th><th>密级</th><th>部门</th><th>标题</th></tr></thead>
+          <tbody id="docsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 2 -->
+    <div class="panel" id="tab-obs">
+      <div class="card">
+        <h2>全链路可观测 Trace 与 Badcase 评测闭环</h2>
+        <table>
+          <thead><tr><th>Trace ID</th><th>角色</th><th>提问</th><th>耗时 / Token</th><th>ACL 拦截</th><th>状态 / 操作</th></tr></thead>
+          <tbody id="tracesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3 -->
+    <div class="panel" id="tab-hitl">
+      <div class="card">
+        <h2>HITL 业务工单审批写回与幂等防重审计台账</h2>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">AI 仅生成带来源 Trace 的写回草稿（<code>PENDING_HITL</code>），重复提交由 <code>idempotency_key</code> 拦截，且仅管理员/财务可审批落库（<code>EXECUTED</code>）。</p>
+        <table>
+          <thead><tr><th>工单 ID</th><th>幂等键</th><th>标题 / 目标系统</th><th>状态</th><th>审批人 / 操作</th></tr></thead>
+          <tbody id="ticketsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+<script>
+let currentUser = 'u_sales';
+let lastTraceId = null;
+
+async function refresh() {
+  const res = await fetch('/api/bootstrap?user_id=' + encodeURIComponent(currentUser)).then(r => r.json());
+  const sel = document.getElementById('userSelect');
+  if (!sel.options.length) {
+    res.users.forEach(u => {
+      const opt = document.createElement('option');
+      opt.value = u.user_id; opt.textContent = u.name;
+      sel.appendChild(opt);
+    });
+  }
+  sel.value = currentUser;
+  document.getElementById('aclMeta').innerHTML = `可见文档：<strong>${res.visible_docs.length} / ${res.total_docs}</strong> 篇<br/>受限机密在检索前已物理隔离`;
+
+  document.getElementById('docsBody').innerHTML = res.visible_docs.map(d => `
+    <tr><td><code>${d.doc_id}</code></td><td><span class="badge ${d.classification.includes('CONFIDENTIAL')?'red':'green'}">${d.classification}</span></td><td>${d.department}</td><td>${d.title}</td></tr>
+  `).join('');
+
+  const s = res.observability.stats;
+  document.getElementById('kTotal').textContent = s.total_queries;
+  document.getElementById('kLat').textContent = Number(s.avg_latency_ms).toFixed(1) + ' ms';
+  document.getElementById('kAcl').textContent = s.acl_intercept_events;
+  document.getElementById('kBad').textContent = s.badcase_count;
+
+  document.getElementById('tracesBody').innerHTML = res.observability.traces.map(t => `
+    <tr>
+      <td><code>${t.trace_id}</code></td>
+      <td>${t.role}</td>
+      <td>${t.query}</td>
+      <td>${t.latency_ms} ms / ${t.est_tokens} tok</td>
+      <td>${t.acl_blocked_hits > 0 ? `<span class="badge red">拦截 ${t.acl_blocked_hits} 篇</span>` : '<span class="badge green">0</span>'}</td>
+      <td>${t.badcase_flag ? `<span class="badge red">Badcase: ${t.badcase_note}</span>` : `<button class="btn btn-ghost" onclick="flagBad('${t.trace_id}')">标为 Badcase</button>`}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="6" style="color:#94a3b8;">暂无检索记录，请先在工作台提问。</td></tr>';
+
+  document.getElementById('ticketsBody').innerHTML = res.observability.tickets.map(k => `
+    <tr>
+      <td><code>${k.ticket_id}</code></td>
+      <td><code>${k.idempotency_key}</code></td>
+      <td><strong>${k.title}</strong><div style="color:#64748b;font-size:11.5px;">目标：${k.target_system} · 来源：${k.trace_id}</div></td>
+      <td><span class="badge ${k.status==='EXECUTED'?'green':''}">${k.status}</span></td>
+      <td>${k.status==='EXECUTED' ? k.approved_by : `<button class="btn btn-ghost" onclick="approveTicket('${k.ticket_id}')">以当前身份审批写回</button>`}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="5" style="color:#94a3b8;">暂无工单，检索后可一键生成 HITL 写回草稿。</td></tr>';
+}
+
+async function runQuery(q) {
+  if (!q) return;
+  const r = await fetch('/api/query', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({user_id: currentUser, query: q})
+  }).then(x => x.json());
+  const d = r.data;
+  lastTraceId = d.trace_id;
+  const cites = d.citations.map(c => `
+    <div class="cite-card">
+      <span class="badge">${c.doc_id}</span>
+      <span class="badge green">RRF ${c.rrf_score}</span>
+      <span class="badge">BM25 ${c.bm25}</span>
+      <span class="badge">Vec ${c.vector_cos}</span>
+      <strong>${c.title}</strong>
+    </div>
+  `).join('');
+  document.getElementById('resultArea').innerHTML = `
+    <div class="answer-box ${d.refused?'refused':''}">
+      <div style="margin-bottom:8px;font-size:12px;">
+        <span class="badge">${d.trace_id}</span>
+        <span class="badge">${d.backend}</span>
+        <span class="badge">${d.latency_ms} ms · ${d.est_tokens} tok</span>
+        ${d.acl_blocked_hits > 0 ? `<span class="badge red">Pre-Filter ACL 拦截 ${d.acl_blocked_hits} 篇机密文档</span>` : ''}
+      </div>
+      ${d.answer}
+      ${cites}
+      <div style="margin-top:12px;display:flex;gap:8px;">
+        <button class="btn btn-ghost" onclick="draftAction()">基于此 Trace 发起 HITL 写回工单</button>
+        <button class="btn btn-ghost" onclick="flagBad('${d.trace_id}')">标记 Badcase</button>
+      </div>
+    </div>
+  `;
+  refresh();
+}
+
+async function draftAction() {
+  if (!lastTraceId) return;
+  const r = await fetch('/api/actions/draft', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      trace_id: lastTraceId, created_by: currentUser,
+      title: '商机特批折扣写回申请（由 RAG 依据生成）',
+      target_system: 'ENTERPRISE_CRM', payload: {discount: 0.80}
+    })
+  }).then(x => x.json());
+  alert(r.data.idempotent_replay ? '幂等防重命中：已返回既有草稿 ' + r.data.ticket.ticket_id : '已生成 HITL 待审草稿：' + r.data.ticket.ticket_id);
+  refresh();
+}
+
+async function approveTicket(tid) {
+  const r = await fetch('/api/actions/approve', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ticket_id: tid, approver_user_id: currentUser})
+  }).then(x => x.json());
+  if (!r.ok) { alert('越权拦截：' + r.error); return; }
+  alert('审批写回成功：' + tid);
+  refresh();
+}
+
+async function flagBad(tid) {
+  await fetch('/api/badcase', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({trace_id: tid, note: '需补充业务边界案例'})
+  });
+  refresh();
+}
+
+document.getElementById('userSelect').addEventListener('change', e => { currentUser = e.target.value; refresh(); });
+document.getElementById('askBtn').addEventListener('click', () => runQuery(document.getElementById('qInput').value.trim()));
+document.querySelectorAll('.preset').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('qInput').value = b.textContent;
+  runQuery(b.textContent);
+}));
+document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById('tab-' + b.dataset.tab).classList.add('active');
+}));
+
+refresh();
+</script>
+</body>
+</html>
